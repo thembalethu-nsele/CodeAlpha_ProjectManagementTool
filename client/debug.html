@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TaskFlow connection check</title>
+  <style>
+    body { font-family: 'Segoe UI', Arial, sans-serif; max-width: 760px; margin: 30px auto; padding: 0 16px; color: #0f172a; }
+    .row { padding: 9px 12px; border-radius: 8px; margin: 6px 0; font-size: 14px; word-break: break-word; }
+    .ok { background: #dcfce7; }
+    .bad { background: #fee2e2; font-weight: 700; }
+    .info { background: #e0f2fe; }
+    button, a.go { display: inline-block; padding: 10px 16px; border: 0; border-radius: 8px; background: #2563eb; color: #fff; font-size: 14px; font-weight: 700; cursor: pointer; text-decoration: none; margin: 4px 6px 4px 0; }
+  </style>
+</head>
+<body>
+  <h2>TaskFlow connection check</h2>
+  <p>Log in first, then open this page at <strong>http://localhost:5000/debug.html</strong>.</p>
+  <div id="results"></div>
+  <p>
+    <button id="clicktest">Click test: press me</button> <span id="clickout"></span>
+  </p>
+  <p>
+    <button onclick="copyAll()">Copy results</button>
+    <a class="go" href="index.html">Go to the dashboard</a>
+  </p>
+
+  <script>
+    const out = document.getElementById('results');
+    const lines = [];
+
+    function add(kind, text) {
+      lines.push((kind === 'ok' ? 'PASS: ' : kind === 'bad' ? 'FAIL: ' : 'INFO: ') + text);
+      const d = document.createElement('div');
+      d.className = 'row ' + kind;
+      d.textContent = text;
+      out.appendChild(d);
+    }
+
+    async function call(path, label) {
+      const token = localStorage.getItem('token');
+      const controller = new AbortController();
+      const started = Date.now();
+      const timer = setTimeout(() => controller.abort(), 10000);
+      try {
+        const res = await fetch('/api' + path, {
+          headers: token ? { Authorization: 'Bearer ' + token } : {},
+          signal: controller.signal,
+        });
+        const text = await res.text();
+        let data = null;
+        try { data = JSON.parse(text); } catch (e) { /* not JSON */ }
+        const ms = Date.now() - started;
+        if (res.ok) { add('ok', label + ' -> ' + res.status + ' in ' + ms + ' ms'); return data; }
+        add('bad', label + ' -> ' + res.status + ' ' + (data && data.message
+          ? '(' + data.message + ')'
+          : '(the server sent a web page instead of data: this route does not exist in the server that is running)'));
+      } catch (e) {
+        add('bad', label + ' -> ' + (e.name === 'AbortError'
+          ? 'NO ANSWER after 10 seconds (the server is stuck or not running)'
+          : 'could not connect: ' + e.message));
+      } finally {
+        clearTimeout(timer);
+      }
+      return null;
+    }
+
+    function copyAll() {
+      const text = lines.join('\n');
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText(text).then(() => alert('Copied. Paste it in the chat.'), () => prompt('Copy this text:', text));
+      } else {
+        prompt('Copy this text:', text);
+      }
+    }
+
+    document.getElementById('clicktest').addEventListener('click', () => {
+      document.getElementById('clickout').textContent = 'Clicks work in this browser.';
+    });
+
+    (async () => {
+      add('ok', 'This page JavaScript runs');
+      add('info', 'Page address: ' + location.href);
+      if (location.protocol === 'file:') add('bad', 'You opened the file directly from the disk. Open http://localhost:5000 instead.');
+      else if (location.port !== '5000') add('bad', 'The page is on port ' + (location.port || 'default') + ', not 5000. If you used Live Server or another preview, open http://localhost:5000 instead.');
+
+      const health = await call('/health', 'Server is running');
+      if (health) {
+        add('info', 'Server is running from this folder: ' + health.serverFolder);
+        add(health.database === 'connected' ? 'ok' : 'bad', 'Database: ' + health.database);
+        add(health.hasBoardRoute ? 'ok' : 'bad', 'Server has the project board route: ' + health.hasBoardRoute);
+        add(health.hasInviteRoute ? 'ok' : 'bad', 'Server has the invite members route: ' + health.hasInviteRoute);
+        add(health.hasDeadlinesRoute ? 'ok' : 'bad', 'Server has the deadlines route: ' + health.hasDeadlinesRoute);
+      } else {
+        add('bad', 'The running server has no /api/health route. It is an OLD copy of the server code, or not the TaskFlow server at all. Stop all servers and start npm run dev again from the correct folder.');
+      }
+
+      const token = localStorage.getItem('token');
+      const user = JSON.parse(localStorage.getItem('user') || 'null');
+      if (!token) { add('bad', 'You are not logged in. Log in at login.html, then open this page again.'); return; }
+      add('ok', 'Logged in as ' + (user ? user.name : 'unknown'));
+
+      const projects = await call('/projects', 'Load your projects');
+      if (projects) {
+        add('info', 'You have ' + projects.length + ' project(s)');
+        if (projects.length) await call('/projects/' + projects[0].id + '/board', 'Open the board of "' + projects[0].name + '"');
+      }
+      await call('/tasks/mine/due', 'Load deadlines');
+      await call('/notifications', 'Load notifications');
+      add('info', 'Check finished.');
+    })();
+  </script>
+</body>
+</html>

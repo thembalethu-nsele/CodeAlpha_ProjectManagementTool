@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TaskFlow - Projects</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <nav>
+    <a class="logo" href="index.html"><span class="logo-icon">✓</span> TaskFlow</a>
+    <div id="nav-links"></div>
+  </nav>
+
+  <main class="container">
+
+    <section class="dashboard-welcome">
+      <div>
+        <span class="welcome-label">WORKSPACE</span>
+        <h2 class="page-title" id="greeting">My projects</h2>
+        <p class="muted">Plan, organize and track your team's work in one place.</p>
+      </div>
+      <button class="btn" onclick="toggleForm()">+ New project</button>
+    </section>
+
+    <section class="dashboard-summary">
+      <button type="button" class="summary-card" id="tab-projects" onclick="showPanel('projects')">
+        <span class="summary-icon blue">▦</span>
+        <div>
+          <p class="muted">Your workspace</p>
+          <h3>My Projects</h3>
+        </div>
+      </button>
+
+      <button type="button" class="summary-card" id="tab-progress" onclick="showPanel('progress')">
+        <span class="summary-icon green">✓</span>
+        <div>
+          <p class="muted">Stay organized</p>
+          <h3>Track Progress</h3>
+        </div>
+      </button>
+
+      <button type="button" class="summary-card" id="tab-deadlines" onclick="showPanel('deadlines')">
+        <span class="summary-icon orange">◷</span>
+        <div>
+          <p class="muted">Team productivity</p>
+          <h3>Meet Deadlines</h3>
+        </div>
+      </button>
+    </section>
+
+    <section class="card hidden" id="panel"></section>
+
+    <section class="card hidden" id="new-project">
+      <h3>Create a new project</h3>
+      <p class="muted">Add a project to your workspace.</p>
+      <p class="msg" id="msg"></p>
+
+      <label for="p-name">Project name</label>
+      <input type="text" id="p-name" maxlength="60" placeholder="Enter project name" />
+
+      <label for="p-desc">Project description</label>
+      <textarea id="p-desc" maxlength="300" placeholder="What is this project about? (optional)"></textarea>
+
+      <button class="btn" onclick="createProject()">Create project</button>
+      <button class="btn btn-outline" onclick="toggleForm()">Cancel</button>
+    </section>
+
+    <section class="projects-section" id="projects-section">
+      <div class="section-heading">
+        <h3>Your projects</h3>
+        <p class="muted">Click a project to open its board.</p>
+      </div>
+      <div id="projects" class="project-grid"></div>
+    </section>
+
+  </main>
+
+  <script src="js/app.js"></script>
+  <script src="js/dashboard.js"></script>
+</body>
+</html>
